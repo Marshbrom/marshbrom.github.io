@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EVALI: Oxygen Hunt - Final Mobile Fix</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; touch-action: manipulation; }
+        body { 
+            margin: 0; background: #000; color: white; 
+            font-family: 'Arial', sans-serif; 
+            display: flex; height: 100vh; overflow: hidden; 
+        }
+        
+        /* PANEL LATERAL (Escritorio) */
+        #sidebar { 
+            width: 260px; background: #1a1a1a; border-right: 2px solid #444; 
+            padding: 15px; display: flex; flex-direction: column; gap: 10px;
+            font-size: 11px; overflow-y: auto; flex-shrink: 0;
+        }
+        .symbol-item { display: flex; align-items: flex-start; gap: 8px; padding-bottom: 5px; border-bottom: 1px solid #333; }
+        .icon { width: 20px; height: 20px; flex-shrink: 0; border: 1px solid #fff; }
+        .desc b { display: block; font-family: 'Press Start 2P'; font-size: 7px; margin-bottom: 2px; }
+
+        /* ÁREA PRINCIPAL */
+        #main-game { 
+            flex-grow: 1; display: flex; flex-direction: column; 
+            height: 100vh; width: 100%; align-items: center; 
+        }
+        
+        /* Contenedor del Canvas: Se ajusta al espacio disponible */
+        #game-container { 
+            position: relative; flex-grow: 1; 
+            width: 100%; max-width: 400px; 
+            display: flex; align-items: center; justify-content: center;
+        }
+        canvas { 
+            background: linear-gradient(#2a0a0a, #0a0505); 
+            max-height: 100%; max-width: 100%; 
+            border: 2px solid #444; object-fit: contain;
+        }
+        
+        .stats { position: absolute; top: 10px; left: 10px; font-family: 'Press Start 2P'; font-size: 10px; color: #0f0; z-index: 5; }
+
+        /* CONTROLES TÁCTILES */
+        .controls { 
+            width: 100%; height: 120px; 
+            display: flex; justify-content: center; align-items: center; 
+            gap: 30px; background: #111; border-top: 1px solid #444; flex-shrink: 0;
+        }
+        .btn { 
+            width: 80px; height: 80px; background: #333; border: 3px solid #666; 
+            border-radius: 15px; display: flex; align-items: center; justify-content: center; 
+            font-size: 30px; color: white; user-select: none;
+        }
+        .btn:active { background: #555; transform: scale(0.95); }
+
+        #overlay { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.9); display: flex; flex-direction: column; 
+            align-items: center; justify-content: center; text-align: center; z-index: 10; padding: 20px; 
+        }
+
+        /* DISEÑO PARA MÓVILES (Pantallas pequeñas o verticales) */
+        @media (max-width: 750px) {
+            body { flex-direction: column; }
+            #sidebar { 
+                width: 100%; height: auto; max-height: 120px; 
+                flex-direction: row; border-right: none; border-bottom: 2px solid #444;
+                padding: 5px; flex-wrap: wrap; justify-content: center;
+            }
+            .symbol-item { border: none; width: auto; padding: 2px 5px; }
+            .desc span { display: none; } /* Oculta texto largo en móvil para ahorrar espacio */
+            .desc b { font-size: 6px; margin: 0; }
+            .icon { width: 15px; height: 15px; }
+            .controls { height: 100px; }
+            .btn { width: 70px; height: 70px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <h3 style="font-family: 'Press Start 2P'; font-size: 8px; color: #ff4444; width: 100%; text-align: center; margin: 5px 0;">SIMBOLOGÍA</h3>
+        
+        <div class="symbol-item">
+            <div class="icon" style="background: #ffaaaa; border-radius: 50%;"></div>
+            <div class="desc"><b style="color: #ffaaaa;">ALVÉOLO</b><span>Tú: Intercambio de O2.</span></div>
+        </div>
+        <div class="symbol-item">
+            <div class="icon" style="background: #ff8888;"></div>
+            <div class="desc"><b style="color: #ff8888;">TEJIDO</b><span>Soporte elástico.</span></div>
+        </div>
+        <div class="symbol-item">
+            <div class="icon" style="background: #00ffff; border-radius: 50%;"></div>
+            <div class="desc"><b style="color: #00ffff;">OXÍGENO</b><span>Mega impulso (O2).</span></div>
+        </div>
+        <div class="symbol-item">
+            <div class="icon" style="background: #ffcc00; border: none;"></div>
+            <div class="desc"><b style="color: #ffcc00;">ACETATO VIT. E</b><span>Aceite tóxico (EVALI).</span></div>
+        </div>
+        <div class="symbol-item">
+            <div class="icon" style="background: #445544;"></div>
+            <div class="desc"><b style="color: #55ff55;">VAPOR</b><span>Químicos letales.</span></div>
+        </div>
+    </div>
+
+    <div id="main-game">
+        <div id="game-container">
+            <canvas id="gameCanvas" width="400" height="600"></canvas>
+            <div class="stats">SCORE: <span id="score">0</span></div>
+            <div id="overlay">
+                <h2 style="font-family: 'Press Start 2P'; color: #00ffcc; font-size: 14px;">EVALI SURVIVOR</h2>
+                <p id="msg" style="font-size: 10px; margin-bottom: 15px;">Evita el Acetato de Vitamina E.</p>
+                <button onclick="startGame()" style="font-family: 'Press Start 2P'; padding: 12px; background: #00ccff; border: none; cursor: pointer;">INICIAR</button>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="btn" id="btnLeft">◀</div>
+            <div class="btn" id="btnRight">▶</div>
+        </div>
+    </div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let score = 0, gameRunning = false, cameraY = 0, vitaminELevel = 750;
+let platforms = [], items = [], hazards = [];
+const player = { x: 180, y: 500, w: 30, h: 30, vx: 0, vy: 0, jumpStr: -14, color: '#ffaaaa', boost: 0 };
+const inputs = { left: false, right: false };
+
+function setupControls() {
+    const bLeft = document.getElementById('btnLeft'), bRight = document.getElementById('btnRight');
+    const startL = (e) => { e.preventDefault(); inputs.left = true; };
+    const stopL = (e) => { e.preventDefault(); inputs.left = false; };
+    const startR = (e) => { e.preventDefault(); inputs.right = true; };
+    const stopR = (e) => { e.preventDefault(); inputs.right = false; };
+
+    bLeft.addEventListener('touchstart', startL); bLeft.addEventListener('touchend', stopL);
+    bLeft.addEventListener('mousedown', () => inputs.left = true); window.addEventListener('mouseup', () => inputs.left = false);
+    bRight.addEventListener('touchstart', startR); bRight.addEventListener('touchend', stopR);
+    bRight.addEventListener('mousedown', () => inputs.right = true);
+    
+    window.onkeydown = (e) => { if(e.code === 'ArrowLeft') inputs.left = true; if(e.code === 'ArrowRight') inputs.right = true; };
+    window.onkeyup = (e) => { if(e.code === 'ArrowLeft') inputs.left = false; if(e.code === 'ArrowRight') inputs.right = false; };
+}
+
+function spawn(y) {
+    platforms.push({ x: Math.random() * 330, y: y, w: 70, h: 12 });
+    if(Math.random() > 0.88) items.push({ x: Math.random() * 370, y: y - 40, w: 20, h: 20 });
+    if(Math.random() > 0.82) hazards.push({ x: Math.random() * 300, y: y - 60, w: 60, h: 30, vx: (Math.random() > 0.5 ? 2 : -2) });
+}
+
+function initGame() {
+    score = 0; cameraY = 0; vitaminELevel = 750;
+    player.x = 180; player.y = 500; player.vx = 0; player.vy = 0; player.boost = 0;
+    platforms = [{x: 0, y: 580, w: 400, h: 20}]; items = []; hazards = [];
+    for(let i=1; i<15; i++) spawn(600 - (i * 85));
+}
+
+function update() {
+    if(!gameRunning) return;
+    if(inputs.left) player.vx = -8; else if(inputs.right) player.vx = 8; else player.vx *= 0.8;
+    player.vy += 0.5;
+    if(player.boost > 0) { player.vy = -16; player.boost--; }
+    player.x += player.vx; player.y += player.vy;
+    if(player.x > 400) player.x = -30; if(player.x < -30) player.x = 400;
+
+    if(player.vy > 0) {
+        platforms.forEach(p => {
+            if(player.x + 25 > p.x && player.x < p.x + p.w && player.y + 30 > p.y && player.y + 30 < p.y + 10) player.vy = player.jumpStr;
+        });
+    }
+
+    for(let i=items.length-1; i>=0; i--) {
+        let it = items[i];
+        if(player.x < it.x + 20 && player.x + 30 > it.x && player.y < it.y + 20 && player.y + 30 > it.y) { player.boost = 45; items.splice(i, 1); }
+    }
+
+    hazards.forEach(h => {
+        h.x += h.vx; if(h.x > 340 || h.x < 0) h.vx *= -1;
+        if(player.x < h.x + 55 && player.x + 25 > h.x && player.y < h.y + 25 && player.y + 25 > h.y) endGame("VAPOR TÓXICO: DAÑO CELULAR");
+    });
+
+    if(player.y < cameraY + 250) cameraY = player.y - 250;
+    if(platforms[platforms.length-1].y > cameraY - 100) spawn(platforms[platforms.length-1].y - 85);
+    if(platforms.length > 25) platforms.shift();
+
+    vitaminELevel -= (1.3 + score/4000);
+    if(player.y > vitaminELevel) endGame("ACETATO DE VITAMINA E: EVALI");
+
+    score = Math.max(score, Math.floor(Math.abs(player.y - 500) / 10));
+    document.getElementById('score').innerText = score;
+}
+
+function draw() {
+    ctx.clearRect(0, 0, 400, 600);
+    ctx.save(); ctx.translate(0, -cameraY);
+    ctx.fillStyle = '#ff8888'; platforms.forEach(p => ctx.fillRect(p.x, p.y, p.w, p.h));
+    ctx.fillStyle = '#00ffff'; items.forEach(it => { ctx.beginPath(); ctx.arc(it.x+10, it.y+10, 10, 0, 7); ctx.fill(); });
+    ctx.fillStyle = '#445544'; hazards.forEach(h => ctx.fillRect(h.x, h.y, 60, 30));
+    ctx.fillStyle = player.boost > 0 ? '#00ffff' : player.color;
+    ctx.beginPath(); ctx.arc(player.x+15, player.y+15, 15, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 160, 0, 0.7)'; ctx.fillRect(0, vitaminELevel, 400, 1000);
+    ctx.restore();
+}
+
+function startGame() { document.getElementById('overlay').style.display='none'; initGame(); gameRunning=true; loop(); }
+function endGame(m) { gameRunning = false; document.getElementById('overlay').style.display='flex'; document.getElementById('msg').innerText = m; }
+function loop() { if(!gameRunning) return; update(); draw(); requestAnimationFrame(loop); }
+setupControls();
+</script>
+</body>
+</html>
